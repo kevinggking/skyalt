@@ -115,7 +115,7 @@ jobs:
           cp dist/SkyAlt-*-mac-arm64.dmg dist/SkyAlt-*-mac-arm64.zip dist/latest-mac.yml release-files/
           cp dist/*.blockmap release-files/ 2>/dev/null || true
           ls -lh release-files/
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos-arm64
           retention-days: 7
@@ -150,7 +150,7 @@ jobs:
           cp dist/SkyAlt-*-win-x64-Setup.exe dist/SkyAlt-*-win-x64.zip dist/latest.yml release-files/
           cp dist/*.blockmap release-files/ 2>/dev/null || true
           ls -lh release-files/
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-x64
           retention-days: 7
@@ -180,7 +180,7 @@ jobs:
           mkdir -p release-files
           cp dist/SkyAlt-*-linux-x64.AppImage dist/SkyAlt-*-linux-x64.tar.gz dist/latest-linux.yml release-files/
           ls -lh release-files/
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-x64
           retention-days: 7
