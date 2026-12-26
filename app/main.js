@@ -41,6 +41,7 @@ if (needsX11Relaunch(process.env, process.argv, process.platform))
 
 const fs = require("node:fs");
 const path = require("node:path");
+const brand = require("./brand");
 const { randomUUID } = require("node:crypto");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
@@ -295,7 +296,7 @@ const status = (text) => {
 };
 // Show how a request ended: “done”, “reply”, “paused”, “missed” or “notice”.
 function end(kind, data) {
-  // On a desktop that Opensky doesn't support, its own dialogs look like the
+  // On a desktop that SkyAlt doesn't support, its own dialogs look like the
   // person taking over. Carrying on would only bring back the same dialog.
   if (
     driver.unsupported &&
@@ -647,7 +648,7 @@ const guard = new Guard({
       });
       // Only a click in the question moves the keyboard. After a timeout the
       // person may be typing in the bar.
-      // Clicking its text brings Opensky forward too, whatever answers it.
+      // Clicking its text brings SkyAlt forward too, whatever answers it.
       const forward = () => !bar.isFocused() && frontApp()?.pid === process.pid;
       if (front && (touched || forward())) {
         await front.restore(proposal.signal);
@@ -792,7 +793,7 @@ function tellNews() {
   if (quietOpen) return void (quietOpen = false);
   if (config.asksLess === false)
     return ui("offer", {
-      title: tr("Opensky asks less now"),
+      title: tr("SkyAlt asks less now"),
       text: tr(
         "It checks with you only when it matters, like before paying or deleting. You can go back to approving every step.",
       ),
@@ -804,13 +805,13 @@ function tellNews() {
     return ui("offer", {
       ...(updates.installs()
         ? {
-            title: tr("Opensky keeps itself up to date"),
+            title: tr("SkyAlt keeps itself up to date"),
             text: tr(
               "Once a day, it gets new versions from GitHub and installs them when you quit. GitHub sees your internet address, but nothing you say or do.",
             ),
           }
         : {
-            title: tr("Opensky checks for updates"),
+            title: tr("SkyAlt checks for updates"),
             text: tr(
               "Once a day, it asks GitHub if there’s a new version. GitHub sees your internet address, but nothing you say or do.",
             ),
@@ -825,12 +826,12 @@ function tellNews() {
   ui("offer", {
     ...(updates.ready
       ? {
-          title: tr("Opensky {version} is ready", { version }),
+          title: tr("SkyAlt {version} is ready", { version }),
           text: tr("It restarts in a few seconds and keeps your settings."),
           right: { label: tr("Restart"), act: "update:restart" },
         }
       : {
-          title: tr("Opensky {version} is available", { version }),
+          title: tr("SkyAlt {version} is available", { version }),
           text: tr("This copy can’t update itself. Download the new one."),
           right: { label: tr("View release"), act: "update:page" },
         }),
@@ -969,7 +970,7 @@ function refreshSettings() {
   ui("prefs", data);
   setup?.send("prefs", data);
 }
-// Handlers answer only Opensky's own bar and setup window, never a frame
+// Handlers answer only SkyAlt's own bar and setup window, never a frame
 // inside them.
 const fromBar = (event) =>
   bar &&
@@ -1002,11 +1003,11 @@ handle("startAtLogin", (enabled) => {
 handle("openLink", (address) => {
   const url = URL.parse(address);
   if (url?.protocol !== "https:" || url.username || url.password)
-    throw Error("Opensky only opens secure web addresses.");
+    throw Error("SkyAlt only opens secure web addresses.");
   return shell.openExternal(url.href);
 });
 handle("openSetup", (step) => setup.open(step));
-// Setup reports where it is. Once somebody reaches the practice, Opensky is
+// Setup reports where it is. Once somebody reaches the practice, SkyAlt is
 // ready to use, so closing the window there doesn't start it over next time.
 const onboard = (next) => ({
   ...next,
@@ -1048,7 +1049,7 @@ handle("setup", async (action, value) => {
   }
 });
 // ChatGPT's own sign-in program. People who already have one keep it, and
-// Opensky uses its own copy instead if theirs doesn't start or is too old.
+// SkyAlt uses its own copy instead if theirs doesn't start or is too old.
 handle("connector", async () => {
   const { works, outdated } = await codex.inspect();
   if (works && !outdated) return;
@@ -1066,7 +1067,7 @@ handle("connector", async () => {
       {
         space: "There isn’t enough free space for the ChatGPT connector.",
         changed:
-          "The ChatGPT connector didn’t arrive intact, so Opensky threw it away. Try again.",
+          "The ChatGPT connector didn’t arrive intact, so SkyAlt threw it away. Try again.",
       }[error.kind] ||
         "The ChatGPT connector couldn’t be downloaded. Check your internet connection.",
     );
@@ -1143,7 +1144,7 @@ handle("connect", async (choice) => {
         if (!available.some((m) => m.id === model))
           throw Error(
             (await codex.inspect()).outdated
-              ? "This model needs a newer ChatGPT connector. Press Switch, then ChatGPT, and Opensky adds it."
+              ? "This model needs a newer ChatGPT connector. Press Switch, then ChatGPT, and SkyAlt adds it."
               : "Select an available ChatGPT vision model in Settings.",
           );
       } else if (checkLocal) {
@@ -1167,7 +1168,7 @@ handle("connect", async (choice) => {
   // A new AI never inherits permission to be sent sound as soon as the
   // bar opens. A “no” to listening stays a no.
   if (!same && next.autoListen) delete next.autoListen;
-  // Speech stays here whenever Opensky brings its own speech server.
+  // Speech stays here whenever SkyAlt brings its own speech server.
   next.routerAudio =
     connection === "openrouter" &&
     !whisper &&
@@ -1181,7 +1182,7 @@ handle("connect", async (choice) => {
   // “Never ask” was a choice for the AI they had. Say that it ended.
   if (next.reviewMode !== before)
     end("notice", {
-      title: tr("Opensky asks again"),
+      title: tr("SkyAlt asks again"),
       text: tr(
         "You switched AI, so it checks with you before anything that matters.",
       ),
@@ -1271,7 +1272,7 @@ handle("permissions", async (action) => {
     const { signal } = guard;
     try {
       if (!(await testFrame(signal)))
-        throw Error("Opensky couldn’t see the screen.");
+        throw Error("SkyAlt couldn’t see the screen.");
       signal.throwIfAborted();
     } finally {
       checkingComputer = false;
@@ -1293,9 +1294,7 @@ handle("permissions", async (action) => {
   if (action === "mic" && process.platform === "win32")
     shell.openExternal("ms-settings:privacy-microphone");
   if (action === "help" && linux)
-    shell.openExternal(
-      "https://github.com/saadkamal/opensky/blob/main/docs/linux.md",
-    );
+    shell.openExternal(brand.docsBase + "/linux.md");
   return permissionState();
 });
 // Both setup and Computer check discard the picture locally. Hyprland
@@ -1446,7 +1445,7 @@ function choose(id) {
   if (id === "access") return setup.open("access");
   if (id === "mic") return openMicrophone();
   if (id === "show") return open();
-  // Settings has boxes to type in, such as for a key. While Opensky listens,
+  // Settings has boxes to type in, such as for a key. While SkyAlt listens,
   // the bar would give the keyboard back to another app at the first sound.
   if (id === "settings" && voice) stop();
   show({ listen: false });
@@ -1507,12 +1506,12 @@ const lastApp =
     top: () => require("./controls/window-mac").topApp(process.pid),
     delay,
   });
-// Without this, the keyboard stays with Opensky after somebody clicked the bar.
+// Without this, the keyboard stays with SkyAlt after somebody clicked the bar.
 function hideBar() {
   bar.hide();
   if (mac) lastApp.restore(guard.signal, 1).catch(() => {});
 }
-// The window that gets the keyboard back. A click on Opensky's icon puts the
+// The window that gets the keyboard back. A click on SkyAlt's icon puts the
 // taskbar in front, and text typed there would go to Windows Search. People mean
 // the window from before, unless that's gone.
 function noteWindow() {
@@ -1575,7 +1574,7 @@ async function testSharing(inspect) {
     }
   }
 }
-// While Opensky waits for the first words, the bar keeps the keyboard, so
+// While SkyAlt waits for the first words, the bar keeps the keyboard, so
 // people can type instead. It hands it back as soon as they speak.
 let holding = false;
 // They're still speaking, so there's no work to pause yet.
@@ -1620,7 +1619,7 @@ function handBack() {
   if (!holding || holding === "interrupted") return;
   holding = false;
   if (!bar || bar.isDestroyed()) return;
-  // macOS doesn't always tell Opensky that a click brought it forward.
+  // macOS doesn't always tell SkyAlt that a click brought it forward.
   if (!bar.isFocused() && !(mac && lastApp.forward)) return;
   handedBack = performance.now();
   const version = barFocusVersion;
@@ -1882,7 +1881,7 @@ function workOn(display) {
   return true;
 }
 // An app can open on another screen, or a link can bring a window forward there.
-// Opensky did that itself, so it goes on there, unless the person did something.
+// SkyAlt did that itself, so it goes on there, unless the person did something.
 // It never opens or clicks anything again.
 async function followedStep(action, { hand, atApp }) {
   const from = shared().id;
@@ -1892,7 +1891,7 @@ async function followedStep(action, { hand, atApp }) {
       (k) => hand[k] != null && now[k] - hand[k] > (hand.own[k] ?? 0),
     );
   };
-  // Linux doesn't say what the person clicked. Only an app that Opensky just
+  // Linux doesn't say what the person clicked. Only an app that SkyAlt just
   // opened is surely its own doing.
   if (hand.clicks == null && action !== "open") return false;
   const { signal } = guard;
@@ -1945,7 +1944,7 @@ function stop(message = "") {
   voice = busy = holding = false;
   visibility?.cancelFocus?.();
   visibility?.restore(false);
-  presence?.setToolTip("Opensky");
+  presence?.setToolTip("SkyAlt");
   globalShortcut.unregister("Escape");
   ui("reset");
   if (blocked) {
@@ -1955,8 +1954,8 @@ function stop(message = "") {
 }
 function listeningTip() {
   return liveModels[provider()] || provider() === "minicpm"
-    ? tr("Opensky · Sharing screen and microphone")
-    : tr("Opensky · Listening");
+    ? tr("SkyAlt · Sharing screen and microphone")
+    : tr("SkyAlt · Listening");
 }
 // Ran without the AI.
 const ranHere = (request) =>
@@ -1996,7 +1995,7 @@ function finish(message, kind = "done") {
   guard.reset(numbers.active, { keepWarm: true });
   restPointer();
   visibility?.restore();
-  presence?.setToolTip(voice ? listeningTip() : "Opensky");
+  presence?.setToolTip(voice ? listeningTip() : "SkyAlt");
   disarm();
   voiceHandoff = undefined;
   placed = undefined;
@@ -2017,7 +2016,7 @@ function finish(message, kind = "done") {
 // Only monitor physical input while a model is deciding what to do.
 const cursor = () =>
   compositor ? driver.cursor() : screen.getCursorScreenPoint();
-// On a Mac and on Windows, Opensky has its own pointer, so people can keep
+// On a Mac and on Windows, SkyAlt has its own pointer, so people can keep
 // using their mouse. On Linux it still drives the only one there is. It waits
 // until that rests, and a hand on the mouse during a click takes over.
 const ownPointer = !linux;
@@ -2031,7 +2030,7 @@ const tookMouse = (from, to) =>
 // When the person last moved the shared pointer, as far as we saw.
 let mouseMoved = -Infinity;
 let strayed;
-// Where the shared pointer was right after Opensky's last click.
+// Where the shared pointer was right after SkyAlt's last click.
 let parked = null;
 const samePlace = (a, b) => a.x === b.x && a.y === b.y;
 // On X11, whether nobody used the mouse or keyboard since then.
@@ -2040,7 +2039,7 @@ const unusedSince = idleSince({
   seconds: () => powerMonitor.getSystemIdleTime(),
   delay,
 });
-// Its next move counts from here. Opensky's own moves aren't the person's.
+// Its next move counts from here. SkyAlt's own moves aren't the person's.
 function watchPointer(place) {
   strayed = watchMovement(config.pointerMode);
   strayed(place);
@@ -2052,7 +2051,7 @@ function sawPointer(place) {
   watchPointer(place);
 }
 // Somebody can be dragging a file, and Linux doesn't say if a button is down.
-// Opensky takes the pointer only once it rests, and gives up after 5 seconds.
+// SkyAlt takes the pointer only once it rests, and gives up after 5 seconds.
 async function pointerRests(check) {
   const deadline = performance.now() + 5000;
   for (;;) {
@@ -2173,7 +2172,7 @@ async function capture(signal) {
   if (img.isEmpty()) throw Error("No screen image from the desktop.");
   return img;
 }
-// Every picture of the screen, without Opensky's own pointer in it.
+// Every picture of the screen, without SkyAlt's own pointer in it.
 const media = (kind, arg) =>
   unseen && kind !== "record"
     ? unseen.read(() => takeMedia(kind, arg))
@@ -2187,7 +2186,7 @@ async function takeMedia(kind, arg) {
 // even if its settings allow it. Until the screen is released, take a new
 // picture each time instead. Never go around somebody's own choice there.
 const refused =
-  "Opensky couldn’t see the screen. Check screen capture in Windows Settings.";
+  "SkyAlt couldn’t see the screen. Check screen capture in Windows Settings.";
 let stills = false;
 function releaseScreen() {
   stills = false;
@@ -2239,7 +2238,7 @@ function fromStream(kind, arg) {
     const id = ++requestId;
     // Don't say that it timed out. That would read like a lost connection.
     const timer = setTimeout(
-      () => requests.get(id)?.(null, "Opensky couldn’t see the screen."),
+      () => requests.get(id)?.(null, "SkyAlt couldn’t see the screen."),
       25000,
     );
     requests.set(id, (value, error) => {
@@ -2288,7 +2287,7 @@ function mark(s, center) {
   clearTimeout(pointerTimer);
   if (s.action !== "numbers") clearMarks = setTimeout(clearOverlay, 7000);
 }
-// Opensky's own pointer glides to where it's about to act. It's kept out of
+// SkyAlt's own pointer glides to where it's about to act. It's kept out of
 // screenshots, or the check that nothing changed there would see it.
 let pointing = false,
   pointerTimer,
@@ -2621,7 +2620,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
   let background = false,
     physical = false,
     away = false,
-    // On Linux, the shared pointer is Opensky's until this step is done.
+    // On Linux, the shared pointer is SkyAlt's until this step is done.
     steering = false;
   let atApp,
     typedIn,
@@ -2805,7 +2804,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
     let arrived = false,
       still;
     // What the person does from here on isn't part of this step. `own` is what
-    // Opensky is about to add to the counts. A Mac counts its shortcuts too.
+    // SkyAlt is about to add to the counts. A Mac counts its shortcuts too.
     let hand;
     const starts = (own = {}) => {
       hand = {
@@ -2906,7 +2905,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
       if (token !== epoch) return;
       const file = path.join(
         app.getPath("videos"),
-        "Opensky-" + Date.now() + ".webm",
+        "SkyAlt-" + Date.now() + ".webm",
       );
       await fs.promises.writeFile(file, Buffer.from(data));
       result = localOnly
@@ -3140,7 +3139,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
     if (a.includes("click") || a === "press") returned = null;
     if (a === "type") {
       guard.wrote(s.text);
-      // On X11, Opensky's own keys count as use too.
+      // On X11, SkyAlt's own keys count as use too.
       hand.at = performance.now();
     }
     if (!localOnly) await delay(config.slow ? 250 : 55);
@@ -3204,7 +3203,7 @@ function connect() {
   // bar stays, with Stop in reach.
   function prepare() {
     if (!reviewing() && visibility.park()) {
-      presence?.setToolTip(voice ? listeningTip() : tr("Opensky · Working"));
+      presence?.setToolTip(voice ? listeningTip() : tr("SkyAlt · Working"));
       // A button's name shows below it, in a window of its own. Hyprland fades
       // that out for 0.15 seconds after the bar is gone.
       const named =
@@ -3460,8 +3459,10 @@ const links = {
     "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys&title=AI+Gateway+API+Keys",
   deepseek: "https://platform.deepseek.com/api_keys",
   trustedrouter: "https://trustedrouter.com/console/api-keys",
-  voiceGuide:
-    "https://github.com/saadkamal/opensky/blob/main/docs/local.md#add-voice-with-whisper",
+  voiceGuide: brand.docsBase + "/local.md#add-voice-with-whisper",
+  site: brand.site,
+  desktop: brand.desktop,
+  upstream: brand.upstream,
 };
 handle("getKey", (id) => {
   if (Object.hasOwn(links, id)) return shell.openExternal(links[id]);
@@ -3537,7 +3538,7 @@ async function startListening(requested, automatic) {
   }
   if (!hearsDirectly() && !whisperLanguage(config.language))
     throw Error(
-      "Opensky can’t turn this language into text on this computer yet. Type instead, or choose another language.",
+      "SkyAlt can’t turn this language into text on this computer yet. Type instead, or choose another language.",
     );
   if (mac)
     await requestMicrophone(systemPreferences, null).catch((error) => {
@@ -3669,7 +3670,7 @@ async function waylandCommand(event, input) {
       else mark(step);
     } else {
       if (previous?.error) throw previous.error;
-      if (!previous) throw Error("Focus a window before opening Opensky.");
+      if (!previous) throw Error("Focus a window before opening SkyAlt.");
       await wayland.send(step, previous, guard.signal, () => {
         if (!bar.isFocused() || !previous)
           throw Error("Paused · The target changed. Ask again.");
@@ -3829,7 +3830,7 @@ async function saveLesson(input, current) {
           )
         : error.code
           ? tr(
-              "Couldn’t save the workflow. Check that Opensky can write to its data folder.",
+              "Couldn’t save the workflow. Check that SkyAlt can write to its data folder.",
             )
           : tr(
               "Check the name and steps. Use {{text}} for typing. Escape discards the draft.",

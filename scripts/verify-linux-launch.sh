@@ -8,14 +8,14 @@ version=${1:?Expected an Opensky version}
   exit 1
 }
 script=$(cd "$(dirname "$0")" && pwd)/check-linux-launch.js
-prefix="Opensky-$version-linux-x64"
-work=$(mktemp -d "$RUNNER_TEMP/Opensky launch.XXXXXXXX")
+prefix="SkyAlt-$version-linux-x64"
+work=$(mktemp -d "$RUNNER_TEMP/SkyAlt launch.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 cp -- "$prefix.AppImage" "$work/"
 tar -xzf "$prefix.tar.gz" -C "$work"
 failed=0
 for mode in relaunch x11; do
-  for program in "$prefix/opensky" "$prefix.AppImage"; do
+  for program in "$prefix/skyalt" "$prefix.AppImage"; do
     xvfb-run -a node "$script" "$work/$program" "$mode" || failed=1
   done
 done

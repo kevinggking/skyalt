@@ -1,0 +1,258 @@
+name: Release SkyAlt
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0). Defaults to v<package.json version>."
+        required: false
+        type: string
+      draft:
+        description: "Create as a draft release (recommended so you can verify before publishing)"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    name: Build macOS (arm64)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: node scripts/check-lockfile.js
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm run servers
+      - name: Prepare Apple notarization API key (if configured)
+        id: apple_key
+        env:
+          APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+        run: |
+          if [ -n "$APPLE_API_KEY_BASE64" ]; then
+            key_path="$RUNNER_TEMP/AuthKey.p8"
+            printf '%s' "$APPLE_API_KEY_BASE64" | base64 --decode > "$key_path"
+            chmod 600 "$key_path"
+            echo "key_path=$key_path" >> "$GITHUB_OUTPUT"
+            echo "Using App Store Connect API Key for notarization."
+          else
+            echo "key_path=" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build, sign & notarize macOS packages
+        env:
+          CSC_LINK: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_API_KEY: ${{ steps.apple_key.outputs.key_path }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -z "$CSC_LINK" ]; then
+            echo "::warning::MAC_CERT_P12_BASE64 is not set — building unsigned macOS app."
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+          fi
+          npx electron-builder --mac --arm64 --publish never
+      - name: Notarize DMG, staple, and verify macOS signature (when signed)
+        env:
+          CSC_LINK: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          APPLE_API_KEY: ${{ steps.apple_key.outputs.key_path }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          version=$(node -p 'require("./package.json").version')
+          dmg="dist/SkyAlt-${version}-mac-arm64.dmg"
+          if [ -n "$CSC_LINK" ]; then
+            codesign --verify --deep --strict --verbose=2 dist/mac-arm64/SkyAlt.app
+            if [ -n "$APPLE_API_KEY_ID" ] && [ -n "$APPLE_API_KEY" ]; then
+              xcrun notarytool submit "$dmg" --key "$APPLE_API_KEY" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER" --wait
+              xcrun stapler staple "$dmg"
+            elif [ -n "$APPLE_ID" ] && [ -n "$APPLE_APP_SPECIFIC_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ]; then
+              xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
+              xcrun stapler staple "$dmg"
+            fi
+            if [ -n "$APPLE_API_KEY_ID" ] || [ -n "$APPLE_ID" ]; then
+              xcrun stapler validate "dist/mac-arm64/SkyAlt.app"
+              xcrun stapler validate "$dmg"
+              spctl -a -vvv -t exec "dist/mac-arm64/SkyAlt.app"
+              # Refresh DMG sha512 and size in latest-mac.yml after stapling
+              node -e '
+                const fs = require("node:fs");
+                const crypto = require("node:crypto");
+                const dmgPath = process.argv[1];
+                const dmgName = require("node:path").basename(dmgPath);
+                const data = fs.readFileSync(dmgPath);
+                const sha512 = crypto.createHash("sha512").update(data).digest("base64");
+                const size = data.length;
+                const ymlPath = "dist/latest-mac.yml";
+                let yml = fs.readFileSync(ymlPath, "utf8");
+                const re = new RegExp(`(- url: ${dmgName.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&")}\\n\\s+sha512: )[^\\n]+(\\n\\s+size: )\\d+`);
+                yml = yml.replace(re, `$1${sha512}$2${size}`);
+                fs.writeFileSync(ymlPath, yml);
+              ' "$dmg"
+            fi
+          fi
+      - name: Collect macOS release files
+        run: |
+          mkdir -p release-files
+          cp dist/SkyAlt-*-mac-arm64.dmg dist/SkyAlt-*-mac-arm64.zip dist/latest-mac.yml release-files/
+          cp dist/*.blockmap release-files/ 2>/dev/null || true
+          ls -lh release-files/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: macos-arm64
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+          path: release-files/*
+
+  windows:
+    name: Build Windows (x64)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: node scripts/check-lockfile.js
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm run servers
+      - name: Build ARM64 local servers for Windows on ARM
+        run: npm run servers:arm64
+      - name: Build Windows installer and archive
+        run: npx electron-builder --win --x64 --publish never
+      - name: Collect Windows release files
+        shell: bash
+        run: |
+          mkdir -p release-files
+          cp dist/SkyAlt-*-win-x64-Setup.exe dist/SkyAlt-*-win-x64.zip dist/latest.yml release-files/
+          cp dist/*.blockmap release-files/ 2>/dev/null || true
+          ls -lh release-files/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: windows-x64
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+          path: release-files/*
+
+  linux:
+    name: Build Linux (x64)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: node scripts/check-lockfile.js
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: xvfb-run -a npm run smoke
+      - run: npm run dist:linux
+      - name: Collect Linux release files
+        run: |
+          mkdir -p release-files
+          cp dist/SkyAlt-*-linux-x64.AppImage dist/SkyAlt-*-linux-x64.tar.gz dist/latest-linux.yml release-files/
+          ls -lh release-files/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: linux-x64
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+          path: release-files/*
+
+  publish:
+    name: Create GitHub Release
+    needs: [macos, windows, linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: artifacts
+      - name: Assemble release assets and SHA256SUMS
+        id: meta
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          find artifacts -type f -exec mv -t release-assets {} +
+          version=$(node -p 'require("./package.json").version')
+          if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
+            tag="${GITHUB_REF#refs/tags/}"
+          elif [ -n "${{ inputs.tag }}" ]; then
+            tag="${{ inputs.tag }}"
+          else
+            tag="v${version}"
+          fi
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+          cd release-assets
+          shopt -s nullglob
+          installers=(SkyAlt-*.dmg SkyAlt-*.zip SkyAlt-*-Setup.exe SkyAlt-*.AppImage SkyAlt-*.tar.gz)
+          sha256sum "${installers[@]}" > SHA256SUMS
+          cat SHA256SUMS
+
+          {
+            echo "## SkyAlt ${version}"
+            echo ""
+            echo "Desktop companion for [Skydive Alternative](https://skydivealternative.com/desktop). Based on upstream [Opensky](https://github.com/saadkamal/opensky) \`0.9.16\` (MIT License)."
+            echo ""
+            echo "### Downloads & SHA-256 Checksums"
+            echo ""
+            echo "| File | Size | SHA-256 |"
+            echo "|---|---|---|"
+            for f in "${installers[@]}"; do
+              size=$(du -h "$f" | cut -f1)
+              hash=$(sha256sum "$f" | awk '{print $1}')
+              echo "| \`$f\` | $size | \`$hash\` |"
+            done
+          } > ../release-notes.md
+          cat ../release-notes.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          DRAFT: ${{ github.event_name == 'workflow_dispatch' && inputs.draft == false && 'false' || 'true' }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+            gh release edit "$TAG" --notes-file release-notes.md
+          else
+            flags=(--title "SkyAlt ${TAG}" --notes-file release-notes.md)
+            if [ "$DRAFT" = "true" ]; then
+              flags+=(--draft)
+            fi
+            gh release create "$TAG" release-assets/* "${flags[@]}"
+          fi

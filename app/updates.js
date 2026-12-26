@@ -1,8 +1,9 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { translate } = require("./i18n");
-const repository = "saadkamal/opensky";
-const github = "https://github.com/" + repository + "/releases";
+const brand = require("./brand");
+const repository = brand.repo;
+const github = brand.releases;
 const catalog =
   "https://api.github.com/repos/" + repository + "/releases?per_page=30";
 const day = 24 * 60 * 60 * 1000;
@@ -52,7 +53,7 @@ function findUpdate(releases, current, platform, arch) {
       ],
     }[platform];
     if (!target) continue;
-    const prefix = "Opensky-" + version + "-";
+    const prefix = brand.name + "-" + version + "-";
     const file = prefix + target[0];
     const manual =
       platform === "linux"
@@ -105,7 +106,9 @@ function installsItself({
   if (platform === "darwin")
     return !/^\/Volumes\/|\/AppTranslocation\//.test(execPath);
   if (platform === "win32")
-    return exists(path.join(path.dirname(execPath), "Uninstall Opensky.exe"));
+    return exists(
+      path.join(path.dirname(execPath), "Uninstall " + brand.name + ".exe"),
+    );
   return !!env.APPIMAGE && writable(path.dirname(env.APPIMAGE));
 }
 
@@ -182,7 +185,7 @@ class Updates {
     const response = await this.request(catalog, {
       headers: {
         Accept: "application/vnd.github+json",
-        "User-Agent": "Opensky-update-check",
+        "User-Agent": brand.name + "-update-check",
       },
       redirect: "error",
       signal: AbortSignal.timeout(12000),
@@ -237,7 +240,7 @@ class Updates {
       this.offer = null;
       if (!update) {
         await this.confirm(
-          this.tr("Opensky is up to date"),
+          this.tr("SkyAlt is up to date"),
           this.tr(
             "You’re running {version}. No newer compatible download is available.",
             { version: this.current },
@@ -248,7 +251,7 @@ class Updates {
       if (!this.ready) {
         const canInstall = this.canInstall(update);
         const accept = await this.confirm(
-          this.tr("Opensky {version} is available", {
+          this.tr("SkyAlt {version} is available", {
             version: update.version,
           }),
           this.tr(
@@ -268,12 +271,12 @@ class Updates {
         return await this.confirm(
           this.tr("Update downloaded"),
           this.tr(
-            "Stop what Opensky is doing, then check for updates again to restart.",
+            "Stop what SkyAlt is doing, then check for updates again to restart.",
           ),
         );
       if (
         await this.confirm(
-          this.tr("Opensky {version} is ready", { version: update.version }),
+          this.tr("SkyAlt {version} is ready", { version: update.version }),
           this.tr("It restarts in a few seconds and keeps your settings."),
           "Restart",
         )
@@ -314,7 +317,7 @@ class Updates {
   }
   report(percent) {
     this.percent = percent;
-    const text = this.tr("Getting Opensky {version}", {
+    const text = this.tr("Getting SkyAlt {version}", {
       version: this.getting,
     });
     if (this.quiet) this.progress(text);

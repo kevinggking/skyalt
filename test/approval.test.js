@@ -159,7 +159,7 @@ test("the question names the action and shows the exact words", () => {
     { voice: true, keys: "⌘ ⇧ Return", platform: "darwin" },
   );
   assert.equal(send.title, "Send this?");
-  assert.match(send.details, /^“Hi”\nOpensky will click “Send” in Slack\.$/);
+  assert.match(send.details, /^“Hi”\nSkyAlt will click “Send” in Slack\.$/);
   assert.equal(send.no, "Don’t send");
   assert.equal(send.how, "Say “Allow” or “Don’t send”");
   const pay = question(
@@ -195,7 +195,7 @@ test("Page Up and Page Down keep their two-word names in a question", () => {
   assert.equal(review.title, "Send this?");
   assert.equal(
     review.details,
-    "Opensky will press Ctrl + Page Down in Google Chrome.",
+    "SkyAlt will press Ctrl + Page Down in Google Chrome.",
   );
   assert.equal(step.text, "ctrl+pagedown");
 });

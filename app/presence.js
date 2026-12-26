@@ -31,7 +31,7 @@ function entries({
   if (busy) list.push({ id: "stop", label: tr("Stop") });
   list.push({
     id: "show",
-    label: tr("Ask Opensky"),
+    label: tr("Ask SkyAlt"),
     hint: keys.join(mac ? " " : " + "),
   });
   if (!busy && listening !== undefined)
@@ -53,20 +53,20 @@ function entries({
       label: tr(updateReady ? "Restart to update" : "Check for updates"),
     });
   if (!list.at(-1).line) list.push({ line: true });
-  list.push({ id: "quit", label: tr("Quit Opensky"), hint: mac ? "⌘ Q" : "" });
+  list.push({ id: "quit", label: tr("Quit SkyAlt"), hint: mac ? "⌘ Q" : "" });
   return list;
 }
 
-// Where Opensky lives: the menu bar or tray, the Dock or taskbar, or both.
+// Where SkyAlt lives: the menu bar or tray, the Dock or taskbar, or both.
 class Presence {
   constructor({ state, choose, tr }) {
     Object.assign(this, { state, choose, tr });
-    this.tip = "Opensky";
+    this.tip = "SkyAlt";
     ipcMain.on("menu:size", (event, height) => {
       if (event.sender !== this.menu?.webContents) return;
       if (Number.isFinite(height)) this.place(Math.ceil(height));
     });
-    // Quitting closes every window. One that refuses would keep Opensky running
+    // Quitting closes every window. One that refuses would keep SkyAlt running
     // where nobody can see it, and no update could be installed.
     app.on("before-quit", () => (this.quitting = true));
     ipcMain.on("menu:choose", (event, id) => {
@@ -79,7 +79,7 @@ class Presence {
     // Only what the menu offered. A page can't ask for anything else.
     if (entries(this.state()).some((item) => item.id === id)) this.choose(id);
   }
-  // A click on the icon does the same as “Ask Opensky” in the menu.
+  // A click on the icon does the same as “Ask SkyAlt” in the menu.
   open() {
     this.choose("show");
   }
@@ -134,9 +134,11 @@ class Presence {
     this.refresh();
   }
   createTray() {
+    const iconFile = mac ? "../assets/trayTemplate.png" : "../assets/tray.png";
     const image = nativeImage
-      .createFromPath(path.join(__dirname, "../assets/tray.png"))
+      .createFromPath(path.join(__dirname, iconFile))
       .resize({ width: 18, height: 18 });
+    if (mac) image.setTemplateImage?.(true);
     this.tray = new Tray(image);
     this.tray.setToolTip(this.tip);
     if (!mac && !win) {
@@ -163,7 +165,7 @@ class Presence {
       transparent: true,
       resizable: true,
       show: false,
-      title: "Opensky",
+      title: "SkyAlt",
       icon: path.join(__dirname, "../assets/icon.png"),
       webPreferences: { sandbox: true, contextIsolation: true },
     }));
@@ -192,7 +194,7 @@ class Presence {
     else if (!win && this.tray)
       this.tray.setContextMenu(Menu.buildFromTemplate(this.template()));
   }
-  // The right-click menu of Opensky's button in the Windows taskbar.
+  // The right-click menu of SkyAlt's button in the Windows taskbar.
   tasks() {
     const task = (id, title) => ({
       program: process.execPath,
@@ -203,7 +205,7 @@ class Presence {
       iconIndex: 0,
     });
     app.setUserTasks([
-      task("show", this.tr("Ask Opensky")),
+      task("show", this.tr("Ask SkyAlt")),
       task("settings", this.tr("Settings…")),
       task("stop", this.tr("Stop")),
     ]);

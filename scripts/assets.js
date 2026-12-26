@@ -2,6 +2,7 @@ const fs = require("node:fs");
 const { Resvg } = require("@resvg/resvg-js");
 for (const [source, target, width] of [
   ["assets/icon.svg", "assets/tray.png", 36],
+  ["assets/tray-template.svg", "assets/trayTemplate.png", 36],
   ["assets/icon.svg", "assets/icon.png", 1024],
 ]) {
   const svg = new Resvg(fs.readFileSync(source), {

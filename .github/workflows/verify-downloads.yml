@@ -25,7 +25,7 @@ permissions:
 # compare source and run its task fixtures on a matching tag or draft.
 env:
   CHECK_RELEASE: >-
-    ${{ github.repository == 'saadkamal/opensky' &&
+    ${{ github.repository == 'kevinggking/skyalt' &&
         (github.event_name == 'release' || inputs.draft_id != '' ||
          github.ref == format('refs/tags/{0}', inputs.tag)) }}
 
@@ -63,7 +63,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/downloads"
           cd "$RUNNER_TEMP/downloads"
           base="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
-          prefix="Opensky-${TAG#v}-mac-arm64"
+          prefix="SkyAlt-${TAG#v}-mac-arm64"
           if [[ -z "$DRAFT_ID" ]]; then
             for asset in SHA256SUMS "$prefix.zip" "$prefix.dmg"; do
               curl --fail --silent --show-error --location --retry 3 "$base/$asset" -o "$asset"
@@ -101,7 +101,7 @@ jobs:
           gh api "$api/$DRAFT_ID" > draft.json
           jq -e --arg tag "$TAG" '.draft and .tag_name == $tag' draft.json
           mkdir staged
-          prefix="Opensky-${TAG#v}"
+          prefix="SkyAlt-${TAG#v}"
           case "$PLATFORM" in
             mac) files=("$prefix-mac-arm64.zip" "$prefix-mac-arm64.dmg") ;;
             windows) files=("$prefix-win-x64-Setup.exe" "$prefix-win-x64.zip") ;;

@@ -16,8 +16,8 @@ using System.Web.Script.Serialization;
 using System.Windows;
 using System.Windows.Automation;
 
-[assembly: AssemblyTitle("Opensky screen controls")]
-[assembly: AssemblyProduct("Opensky")]
+[assembly: AssemblyTitle("SkyAlt screen controls")]
+[assembly: AssemblyProduct("SkyAlt")]
 [assembly: AssemblyVersion("1.0.0.0")]
 
 public sealed class ControlInfo {
