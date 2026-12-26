@@ -3,7 +3,7 @@
   "productName": "SkyAlt",
   "version": "1.0.0",
   "private": true,
-  "description": "SkyAlt desktop by Skydive Alternative — control and guide your desktop by voice or text",
+  "description": "Control and guide your desktop by voice or text",
   "author": "Skydive Alternative <contact@skydivealternative.com>",
   "main": "app/main.js",
   "scripts": {
@@ -45,7 +45,7 @@
   "build": {
     "appId": "com.skydivealternative.desktop",
     "productName": "SkyAlt",
-    "copyright": "Copyright © 2026 Skydive Alternative. Based on Opensky (MIT) by Saad Kamal.",
+    "copyright": "Copyright 2026 Skydive Alternative. Based on Opensky, MIT License.",
     "files": [
       "app/**",
       "assets/**",

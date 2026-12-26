@@ -112,15 +112,15 @@ test("release launches use a disposable X11 profile without inherited credential
 
 test("only the expected archive or a FUSE-mounted AppImage can pass startup", () => {
   const profile = "--user-data-dir=/tmp/test profile";
-  const archive = "/tmp/app dir/opensky";
-  const image = "/tmp/app dir/Opensky.AppImage";
-  const mounted = "/tmp/.mount_test/opensky";
+  const archive = "/tmp/app dir/skyalt";
+  const image = "/tmp/app dir/SkyAlt.AppImage";
+  const mounted = "/tmp/.mount_test/skyalt";
   const flag = "--ozone-platform=x11";
   const check = (extra) =>
     checkOwner({
       target: image,
       exe: mounted,
-      type: "fuse.Opensky",
+      type: "fuse.SkyAlt",
       args: [mounted, profile, flag],
       profile,
       mode: "relaunch",
